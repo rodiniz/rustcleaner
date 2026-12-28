@@ -593,6 +593,7 @@ impl RustCleanerApp {
     }
 
     fn cleaner_ui(&mut self, ui: &mut egui::Ui) {
+        use shadcn_egui::components::button::{Button, ButtonVariant};
         page_heading(
             ui,
             "Junk Cleaner",
@@ -600,24 +601,18 @@ impl RustCleanerApp {
         );
         ui.add_space(12.0);
         ui.horizontal(|ui| {
-            if primary_button(
-                ui,
-                if self.scanning {
-                    "Scanning…"
-                } else {
-                    "Analyze"
-                },
-            )
-            .clicked()
+            if ui
+                .add(Button::new(if self.scanning { "Scanning…" } else { "Analyze" }))
+                .clicked()
             {
                 self.start_cleaner_scan();
             }
-            if ghost_button(ui, "Select all").clicked() {
+            if ui.add(Button::new("Select all").variant(ButtonVariant::Outline)).clicked() {
                 for item in &mut self.cleaner_items {
                     item.selected = true;
                 }
             }
-            if ghost_button(ui, "Select none").clicked() {
+            if ui.add(Button::new("Select none").variant(ButtonVariant::Outline)).clicked() {
                 for item in &mut self.cleaner_items {
                     item.selected = false;
                 }
@@ -719,6 +714,7 @@ impl RustCleanerApp {
     }
 
     fn large_files_ui(&mut self, ui: &mut egui::Ui) {
+        use shadcn_egui::components::button::{Button, ButtonVariant};
         page_heading(
             ui,
             "Large Files",
@@ -726,7 +722,7 @@ impl RustCleanerApp {
         );
         ui.add_space(12.0);
         ui.horizontal(|ui| {
-            if ui.button("Choose folder…").clicked() {
+            if ui.add(Button::new("Choose folder…").variant(ButtonVariant::Outline)).clicked() {
                 self.choose_large_folder();
             }
             ui.label(
@@ -810,14 +806,35 @@ impl RustCleanerApp {
     }
 
     fn duplicates_ui(&mut self, ui: &mut egui::Ui) {
-        page_heading(
-            ui,
-            "Duplicate Finder",
-            "Files are compared by size and content hash, not just by name.",
+        use shadcn_egui::components::button::{Button, ButtonVariant};
+        use shadcn_egui::components::checkbox::Checkbox;
+        use shadcn_egui::components::separator::separator;
+        use shadcn_egui::layout;
+        use shadcn_egui::Theme;
+
+        const FIELD_GAP: f32 = 12.0; // gap-3
+        const ITEM_GAP: f32 = 8.0; // gap-2
+
+        let t = Theme::current(ui.ctx());
+
+        ui.label(
+            egui::RichText::new("Duplicate Finder")
+                .size(22.0)
+                .strong()
+                .color(t.palette().foreground),
         );
-        ui.add_space(12.0);
-        ui.horizontal(|ui| {
-            if ui.button("Choose folder…").clicked() {
+        ui.label(
+            egui::RichText::new("Files are compared by size and content hash, not just by name.")
+                .size(12.5)
+                .color(t.palette().muted_foreground),
+        );
+        ui.add_space(FIELD_GAP);
+
+        layout::row(ui, ITEM_GAP, |ui| {
+            if ui
+                .add(Button::new("Choose folder…").variant(ButtonVariant::Outline))
+                .clicked()
+            {
                 self.choose_duplicate_folder();
             }
             ui.label(
@@ -827,35 +844,45 @@ impl RustCleanerApp {
                     .unwrap_or_else(|| "No folder selected".to_owned()),
             );
         });
-        ui.horizontal(|ui| {
-            if primary_button(
-                ui,
-                if self.scanning {
+
+        ui.add_space(ITEM_GAP);
+
+        layout::row(ui, ITEM_GAP, |ui| {
+            if ui
+                .add(Button::new(if self.scanning {
                     "Scanning…"
                 } else {
                     "Find duplicates"
-                },
-            )
-            .clicked()
+                }))
+                .clicked()
             {
                 self.start_duplicate_scan();
             }
-            if ghost_button(ui, "Select duplicate candidates").clicked() {
+            if ui
+                .add(Button::new("Select duplicate candidates").variant(ButtonVariant::Ghost))
+                .clicked()
+            {
                 for group in &mut self.duplicate_groups {
                     for file in &mut group.files {
                         file.selected = !file.is_reference;
                     }
                 }
             }
-            if ghost_button(ui, "Select none").clicked() {
+            if ui
+                .add(Button::new("Select none").variant(ButtonVariant::Ghost))
+                .clicked()
+            {
                 for group in &mut self.duplicate_groups {
                     for file in &mut group.files {
                         file.selected = false;
                     }
                 }
             }
-            ui.separator();
-            if ui.button("Keep newest · select all but latest").clicked() {
+            separator(ui);
+            if ui
+                .add(Button::new("Keep newest · select all but latest").variant(ButtonVariant::Ghost))
+                .clicked()
+            {
                 for group in &mut self.duplicate_groups {
                     let newest_idx = group
                         .files
@@ -869,7 +896,10 @@ impl RustCleanerApp {
                     }
                 }
             }
-            if ui.button("Keep oldest · select all but earliest").clicked() {
+            if ui
+                .add(Button::new("Keep oldest · select all but earliest").variant(ButtonVariant::Ghost))
+                .clicked()
+            {
                 for group in &mut self.duplicate_groups {
                     let oldest_idx = group
                         .files
@@ -893,11 +923,10 @@ impl RustCleanerApp {
                 if ui
                     .add_enabled(
                         enabled,
-                        egui::Button::new(format!(
+                        Button::new(format!(
                             "Recycle selected · {}",
                             format::bytes(self.selected_bytes())
-                        ))
-                        .fill(egui::Color32::from_rgb(16, 185, 129)),
+                        )),
                     )
                     .clicked()
                 {
@@ -905,38 +934,58 @@ impl RustCleanerApp {
                 }
             });
         });
-        ui.add_space(8.0);
+
+        ui.add_space(ITEM_GAP);
+
         egui::ScrollArea::vertical().max_height(500.0).show(ui, |ui| {
             if self.duplicate_groups.is_empty() {
-                empty_state(ui, "No duplicate groups listed", "Choose a folder and scan. The first file in each group is protected as the reference copy.");
+                empty_state(
+                    ui,
+                    "No duplicate groups listed",
+                    "Choose a folder and scan. The first file in each group is protected as the reference copy.",
+                );
             }
             for (group_index, group) in self.duplicate_groups.iter_mut().enumerate() {
                 egui::Frame::group(ui.style())
-                    .fill(egui::Color32::from_rgb(24, 32, 44))
-                    .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(51, 65, 85)))
+                    .fill(t.palette().card)
+                    .stroke(egui::Stroke::new(1.0, t.palette().border))
                     .inner_margin(egui::Margin::same(12))
                     .corner_radius(egui::CornerRadius::same(10))
                     .show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new(format!("Duplicate set {}", group_index + 1)).strong());
-                        ui.label(egui::RichText::new(format!("{} identical files · {} each", group.files.len(), format::bytes(group.files.first().map(|f| f.size).unwrap_or_default()))).color(egui::Color32::GRAY));
+                    layout::row(ui, ITEM_GAP, |ui| {
+                        ui.label(
+                            egui::RichText::new(format!("Duplicate set {}", group_index + 1))
+                                .strong()
+                                .color(t.palette().foreground),
+                        );
+                        ui.label(
+                            egui::RichText::new(format!(
+                                "{} identical files · {} each",
+                                group.files.len(),
+                                format::bytes(group.files.first().map(|f| f.size).unwrap_or_default())
+                            ))
+                            .color(t.palette().muted_foreground),
+                        );
                     });
-                    ui.add_space(6.0);
-                    // Side-by-side preview pane: one column per duplicate file
+                    ui.add_space(ITEM_GAP);
+
                     let col_count = group.files.len();
-                    let available = ui.available_width();
-                    let _col_width = (available / col_count as f32).max(200.0);
                     egui::Grid::new(format!("dup_preview_{group_index}"))
                         .num_columns(col_count)
                         .spacing([12.0, 8.0])
                         .show(ui, |ui| {
-                            // Header row: checkbox + status per column
                             for file in &mut group.files {
                                 ui.vertical(|ui| {
-                                    ui.add_enabled(
-                                        !file.is_reference,
-                                        egui::Checkbox::new(&mut file.selected, ""),
-                                    );
+                                    if file.is_reference {
+                                        ui.add_enabled(false, Checkbox::new(&mut file.selected));
+                                    } else {
+                                        ui.add(Checkbox::new(&mut file.selected));
+                                    }
+                                    let status_color = if file.is_reference {
+                                        t.palette().primary
+                                    } else {
+                                        t.palette().destructive
+                                    };
                                     ui.label(
                                         egui::RichText::new(if file.is_reference {
                                             "REFERENCE"
@@ -944,30 +993,27 @@ impl RustCleanerApp {
                                             "DUPLICATE"
                                         })
                                         .size(10.0)
-                                        .color(if file.is_reference {
-                                            egui::Color32::from_rgb(126, 213, 191)
-                                        } else {
-                                            egui::Color32::from_rgb(232, 90, 90)
-                                        }),
+                                        .color(status_color),
                                     );
                                 });
                             }
                             ui.end_row();
-                            // Path row: full path per column
+
                             for file in &mut group.files {
-                                ui.vertical(|ui| {
-                                    ui.add(
-                                        egui::Label::new(file.path.display().to_string())
-                                            .wrap(),
-                                    )
-                                    .on_hover_text(file.path.display().to_string());
-                                });
+                                ui.label(
+                                    egui::RichText::new(file.path.display().to_string())
+                                        .color(t.palette().foreground),
+                                )
+                                .on_hover_text(file.path.display().to_string());
                             }
                             ui.end_row();
-                            // Size + modified row per column
+
                             for file in &mut group.files {
                                 ui.vertical(|ui| {
-                                    ui.label(format::bytes(file.size));
+                                    ui.label(
+                                        egui::RichText::new(format::bytes(file.size))
+                                            .color(t.palette().muted_foreground),
+                                    );
                                     if let Some(modified) = file.modified {
                                         let elapsed = modified.elapsed().unwrap_or_default();
                                         let ago: String = if elapsed.as_secs() < 60 {
@@ -982,57 +1028,56 @@ impl RustCleanerApp {
                                         ui.label(
                                             egui::RichText::new(ago)
                                                 .size(10.0)
-                                                .color(egui::Color32::GRAY),
+                                                .color(t.palette().muted_foreground),
                                         );
                                     } else {
-                                        ui.label(egui::RichText::new("unknown").size(10.0).color(egui::Color32::GRAY));
+                                        ui.label(
+                                            egui::RichText::new("unknown")
+                                                .size(10.0)
+                                                .color(t.palette().muted_foreground),
+                                        );
                                     }
                                 });
                             }
                             ui.end_row();
                         });
-                    ui.add_space(4.0);
-                    // Quick actions for this group
-                    ui.horizontal(|ui| {
+
+                    ui.add_space(ITEM_GAP);
+
+                    layout::row(ui, ITEM_GAP, |ui| {
                         let newest_idx = group
                             .files
                             .iter()
                             .position(|f| {
-                                f.modified
-                                    == group
-                                        .files
-                                        .iter()
-                                        .map(|f| f.modified)
-                                        .max()
-                                        .flatten()
+                                f.modified == group.files.iter().map(|f| f.modified).max().flatten()
                             })
                             .unwrap_or(0);
                         let oldest_idx = group
                             .files
                             .iter()
                             .position(|f| {
-                                f.modified
-                                    == group
-                                        .files
-                                        .iter()
-                                        .map(|f| f.modified)
-                                        .min()
-                                        .flatten()
+                                f.modified == group.files.iter().map(|f| f.modified).min().flatten()
                             })
                             .unwrap_or(0);
-                                    if ghost_button(ui, &format!("Keep this one only ({})", newest_idx + 1)).clicked() {
-                                        for (i, file) in group.files.iter_mut().enumerate() {
-                                            file.selected = i != newest_idx && !file.is_reference;
-                                        }
-                                    }
-                                    if ghost_button(ui, &format!("Keep oldest only ({})", oldest_idx + 1)).clicked() {
+                        if ui
+                            .add(Button::new(format!("Keep newest only ({})", newest_idx + 1)).variant(ButtonVariant::Ghost))
+                            .clicked()
+                        {
+                            for (i, file) in group.files.iter_mut().enumerate() {
+                                file.selected = i != newest_idx && !file.is_reference;
+                            }
+                        }
+                        if ui
+                            .add(Button::new(format!("Keep oldest only ({})", oldest_idx + 1)).variant(ButtonVariant::Ghost))
+                            .clicked()
+                        {
                             for (i, file) in group.files.iter_mut().enumerate() {
                                 file.selected = i != oldest_idx && !file.is_reference;
                             }
                         }
                     });
                 });
-                ui.add_space(10.0);
+                ui.add_space(ITEM_GAP);
             }
         });
     }
@@ -1430,16 +1475,17 @@ fn section_label(ui: &mut egui::Ui, label: &str) {
 }
 
 fn page_heading(ui: &mut egui::Ui, title: &str, subtitle: &str) {
+    let t = shadcn_egui::Theme::current(ui.ctx());
     ui.label(
         egui::RichText::new(title)
             .size(22.0)
             .strong()
-            .color(egui::Color32::from_rgb(241, 245, 249)),
+            .color(t.palette().foreground),
     );
     ui.label(
         egui::RichText::new(subtitle)
             .size(12.5)
-            .color(egui::Color32::from_rgb(148, 163, 184)),
+            .color(t.palette().muted_foreground),
     );
 }
 
@@ -1461,19 +1507,20 @@ fn ghost_button(ui: &mut egui::Ui, label: &str) -> egui::Response {
 }
 
 fn empty_state(ui: &mut egui::Ui, title: &str, message: &str) {
+    let t = shadcn_egui::Theme::current(ui.ctx());
     ui.vertical_centered(|ui| {
         ui.add_space(32.0);
         ui.label(
             egui::RichText::new("○")
                 .size(40.0)
-                .color(egui::Color32::from_rgb(100, 116, 139)),
+                .color(t.palette().muted_foreground),
         );
         ui.add_space(10.0);
-        ui.label(egui::RichText::new(title).strong().size(15.0));
+        ui.label(egui::RichText::new(title).strong().size(15.0).color(t.palette().foreground));
         ui.add_space(6.0);
         ui.label(
             egui::RichText::new(message)
-                .color(egui::Color32::from_rgb(148, 163, 184))
+                .color(t.palette().muted_foreground)
                 .size(12.5),
         );
         ui.add_space(32.0);
